@@ -1,6 +1,6 @@
 # Read-only host inventory collection
 
-Status: implemented (`inventory/collect-host.sh`).
+Status: implemented (`inventory/capture-inventory.sh` and `inventory/collect-host.sh`).
 
 ## Purpose and scope
 
@@ -8,12 +8,18 @@ Collect a reproducible, read-only hardware, storage, network, operating
 system, and installed-package inventory from a Linux host (typically a
 minimal Debian installation) before bare-metal imaging or provisioning.
 
-The collector emits a single tar archive to stdout and writes progress
-and diagnostic messages to stderr. It supports both local execution and
-remote execution in a single SSH session by streaming the script to
-`bash -s`.
+- `inventory/capture-inventory.sh` is the reusable operator entrypoint.
+  It runs in `--local` or `--remote` mode, accepts SSH target details
+  and output paths via CLI arguments or environment variables, streams
+  `inventory/collect-host.sh` over a single SSH session when remote,
+  validates the resulting tar archive (`tar -tf` and safe member paths),
+  extracts the bundle into `--output`, and verifies `SHA256SUMS`.
+- `inventory/collect-host.sh` is the standalone target-side collector.
+  It emits a single tar archive to stdout and writes progress and
+  diagnostic messages to stderr, so it can also be run directly or
+  streamed manually to `bash -s` over SSH.
 
-This tool is strictly for read-only discovery. It does not generate
+These tools are strictly for read-only discovery. They do not generate
 Ansible inventories, populate databases, install packages, or modify
 host configuration.
 
@@ -43,6 +49,33 @@ host configuration.
 ## Inputs, targets, and safety guarantees
 
 ### CLI interface
+
+#### Reusable capture wrapper (`inventory/capture-inventory.sh`)
+
+```text
+inventory/capture-inventory.sh (--local | --remote [USER@HOST]) [OPTIONS]
+```
+
+| Option | Environment variable | Purpose |
+| --- | --- | --- |
+| `--local` / `--remote [USER@HOST]` | `INVENTORY_MODE` (`local` or `remote`), `INVENTORY_SSH_TARGET` | Select local or remote SSH capture; `--remote` accepts `user@host` or `host` |
+| `--ssh-host HOST` | `INVENTORY_SSH_HOST` | Remote hostname or IP (overrides host from target) |
+| `--ssh-user USER` | `INVENTORY_SSH_USER` | Remote SSH username (overrides user from target) |
+| `--ssh-port PORT` | `INVENTORY_SSH_PORT` | Remote SSH port (`1`-`65535`) |
+| `--ssh-identity PATH` | `INVENTORY_SSH_IDENTITY` | Path to SSH identity file |
+| `--ssh-config PATH` | `INVENTORY_SSH_CONFIG` | Path to SSH config file |
+| `--ssh-option OPT` | — | Repeatable `ssh -o OPT` option |
+| `--output PATH` (`--output-dir PATH`) | `INVENTORY_OUTPUT` (fallback `INVENTORY_OUTPUT_DIR`) | Destination directory for validated `.tar` and extracted bundle, or `-` for stdout |
+| `--stdout` | — | Stream raw tar archive to stdout instead of saving to a directory |
+| `--no-extract` | `INVENTORY_EXTRACT=false` | Validate and save `<bundle>.tar` without extracting |
+| `--revision REV` | `INVENTORY_REVISION` | Explicit collector revision (auto-detected from Git by default) |
+| `--tmp-dir DIR` | `INVENTORY_TMP_DIR` | Override target-host temporary staging parent directory |
+| `--sysroot DIR` | — | Local-only passthrough to `collect-host.sh` (for testing) |
+| `--version` / `-h`, `--help` | — | Print version or usage and exit |
+
+CLI arguments always take precedence over environment variables.
+
+#### Target-side collector (`inventory/collect-host.sh`)
 
 ```text
 inventory/collect-host.sh [OPTIONS]
@@ -80,12 +113,78 @@ inventory/collect-host.sh [OPTIONS]
 
 ## Procedure
 
-### Remote capture over a single SSH session
+### Remote capture with `capture-inventory.sh` (CLI arguments)
 
 From the public Hearthworks checkout (or pinned submodule) on the
-management workstation, write the archive directly to a private staging
-path outside the public repository. Use `ssh -T` to disable PTY
-allocation so terminal line discipline cannot corrupt the tar stream.
+management workstation, point `--output` at a private host directory
+outside the public repository:
+
+```bash
+./inventory/capture-inventory.sh \
+  --remote admin@192.0.2.10 \
+  --output /path/to/homelab-deployment/hosts/host01
+```
+
+Replace `admin@192.0.2.10`, `host01`, and `/path/to/homelab-deployment`
+with your deployment-specific values. The wrapper automatically:
+
+1. Detects the current Git commit SHA of Hearthworks and passes it via
+   `--revision`.
+2. Opens a single `ssh -T` session streaming `inventory/collect-host.sh`
+   to `bash -s` (password authentication still prompts on `/dev/tty`; no
+   prior SSH key deployment or `sudo` access is needed).
+3. Captures into a temporary `.tar.part` file, validates the archive
+   with `tar -tf` and safe-path checks, and atomically publishes
+   `<output>/<bundle>.tar` without overwriting any existing archive.
+4. Extracts into a temporary directory, verifies `SHA256SUMS` when
+   `sha256sum` is available, and atomically publishes
+   `<output>/<bundle>/`.
+
+### Remote capture with environment variables
+
+You can supply SSH identifiers and output paths from environment
+variables (for example, sourced from a private deployment file outside
+this repository):
+
+```bash
+INVENTORY_SSH_HOST=192.0.2.10 \
+INVENTORY_SSH_USER=admin \
+INVENTORY_SSH_PORT=22 \
+INVENTORY_OUTPUT=/path/to/homelab-deployment/hosts/host01 \
+  ./inventory/capture-inventory.sh --remote
+```
+
+Setting `INVENTORY_MODE=remote` also allows running
+`./inventory/capture-inventory.sh` with no CLI flags. Pass
+`--no-extract` (or `INVENTORY_EXTRACT=false`) to save and validate the
+`.tar` archive without extracting, or `--stdout` / `--output -` to
+stream the archive directly to stdout:
+
+```bash
+./inventory/capture-inventory.sh --remote admin@192.0.2.10 --stdout \
+  > /path/to/host01-inventory.tar
+```
+
+### Local capture
+
+To collect inventory from the local host into a private directory:
+
+```bash
+./inventory/capture-inventory.sh \
+  --local \
+  --output /path/to/homelab-deployment/hosts/local-host
+```
+
+Or invoke `inventory/collect-host.sh` directly to stream a tar archive
+to stdout:
+
+```bash
+./inventory/collect-host.sh > /tmp/host01-inventory.tar
+```
+
+### Manual SSH capture without the wrapper
+
+If you want to invoke `ssh` directly without `capture-inventory.sh`:
 
 ```bash
 PRIVATE_OUT="/path/to/homelab-deployment/hosts/host01"
@@ -99,40 +198,8 @@ ssh -T admin@192.0.2.10 "bash -s -- --revision '${REV}'" \
   > "${ARCHIVE}.part"
 ```
 
-Replace `admin@192.0.2.10`, `host01`, and `/path/to/homelab-deployment`
-with your deployment-specific values. Password authentication works
-normally because `ssh` prompts on `/dev/tty` while stdin streams the
-script; no prior SSH key deployment or `sudo` access is needed.
-
-Check that `ssh` exited with status `0` and that stderr reported
-`Collection finished:` and `Writing tar archive (...) to stdout`.
-Rename the file only after validating the archive (see
-[Verify](#verify)):
-
-```bash
-mv -- "${ARCHIVE}.part" "$ARCHIVE"
-```
-
-If you are not running from a Git checkout, omit `--revision`:
-
-```bash
-ssh -T admin@192.0.2.10 'bash -s' \
-  < ./inventory/collect-host.sh \
-  > "${ARCHIVE}.part"
-```
-
-### Local capture
-
-When executing directly on the target host (for example, from a local
-console), write the archive to a file outside the public repository:
-
-```bash
-./inventory/collect-host.sh > /tmp/host01-inventory.tar
-```
-
-When run directly from a Git checkout, the script automatically records
-the current commit SHA (with `-dirty` if tracked files have uncommitted
-changes).
+Validate `${ARCHIVE}.part` with `tar -tf` before renaming it to
+`$ARCHIVE` and extracting.
 
 ## Expected archive layout
 
