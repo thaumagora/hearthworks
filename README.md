@@ -24,6 +24,7 @@ documented and tested.
 | Path | Responsibility |
 | --- | --- |
 | `baremetal/` | Bootstrap, installation, and OS recovery |
+| `inventory/` | Read-only Linux host discovery and inventory collection |
 | `ansible/` | Shared host and guest configuration |
 | `storage/` | Persistent storage lifecycle |
 | `virtualization/` | VM lifecycle and virtual networking |
