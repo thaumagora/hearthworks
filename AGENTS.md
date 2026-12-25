@@ -107,3 +107,11 @@ Run the applicable checks in [development and CI](docs/development.md).
 Do not add language/tool dependencies, placeholder tests, or inactive CI
 jobs merely to fill the roadmap. When introducing a new technology, add its
 relevant validation to CI in the same implementation change.
+
+## Git and commit conventions
+
+Always use [Conventional Commits](https://www.conventionalcommits.org/)
+for commit messages (`<type>[optional scope]: <description>`), using
+imperative mood and standard types such as `feat`, `fix`, `docs`, `test`,
+`refactor`, `ci`, and `chore`. Keep the subject line concise (72 characters
+or fewer) with no trailing period.
