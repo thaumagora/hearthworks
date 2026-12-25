@@ -14,5 +14,5 @@ fi
 if [[ -z $(git ls-files -- '*.bats') ]]; then
   printf '%s\n' 'No tracked Bats tests; skipping Bats.'
 else
-  git ls-files -z -- '*.bats' | xargs -0 -r bats --
+  git ls-files -z --format='./%(path)' -- '*.bats' | xargs -0 -r bats
 fi
