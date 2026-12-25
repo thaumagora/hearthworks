@@ -332,7 +332,7 @@ detect_hostname() {
     host="$(trim_whitespace "$host")"
   fi
   if [[ -z "$host" ]] && command -v uname >/dev/null 2>&1; then
-    host="$(uname -n </dev/null 2>/dev/null || true)"
+    host="$(uname -n 2>/dev/null || true)"
     host="$(trim_whitespace "$host")"
   fi
   if [[ -z "$host" && -r "${SYSROOT}/proc/sys/kernel/hostname" ]]; then
