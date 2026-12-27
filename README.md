@@ -1,8 +1,15 @@
-# Homelab Infrastructure
+# Hearthworks
 
 A small, hardware-independent infrastructure platform for building, operating,
 and recovering Linux hosts and virtual machines across local and cloud
 environments.
+
+**Hearthworks** is the public, reusable implementation repository. Actual
+host inventories, device identifiers, private topology, and deployment
+inputs live in a separate local-only private deployment repository (for
+example, **The Coven**), which pins a reviewed Hearthworks commit via a
+Git submodule. Both repositories use Git SHA-256 object format
+(64-character commit hashes).
 
 The goal is reproducibility and recoverability rather than high availability:
 compute is replaceable, persistent state is explicit, and operations are
@@ -16,8 +23,8 @@ documented and tested.
   and configuration outside this public repository.
 - [Initial Debian installation](baremetal/install/RUNBOOK.md): first physical
   host.
-- [Recovery imaging](baremetal/imaging/RUNBOOK.md): next implementation
-  milestone; not yet automated.
+- [Recovery imaging](baremetal/imaging/RUNBOOK.md): offline Stage 0/Stage 1
+  capture and verification (`restore.sh` planned).
 
 ## Repository map
 

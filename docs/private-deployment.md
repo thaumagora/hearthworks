@@ -1,8 +1,11 @@
 # Private deployment repository
 
-Use two separate Git repositories. This public repository is the reusable
-implementation. The private repository is local-only and contains real
-deployment inputs while pinning a specific public commit.
+Use two separate Git repositories. **Hearthworks** (this public
+repository) is the reusable implementation. The private deployment
+repository (for example, **The Coven**) is local-only and contains real
+deployment inputs while pinning a specific Hearthworks commit. Both
+repositories use Git SHA-256 object format (64-character commit hashes;
+do not assume 40-character SHA-1 commit IDs).
 
 ## Initial setup
 
@@ -10,13 +13,13 @@ First create and push the public repository using your GitHub account.
 From a separate parent directory, create the local deployment repository:
 
 ```bash
-mkdir homelab-deployment
-cd homelab-deployment
-git init -b main
+mkdir the-coven
+cd the-coven
+git init --object-format=sha256 -b main
 git submodule add PUBLIC_REPOSITORY_URL platform
 git -C platform checkout --detach REVIEWED_COMMIT_SHA
 git add .gitmodules platform
-git commit -m "Pin infrastructure platform"
+git commit -m "Pin Hearthworks platform"
 ```
 
 Replace the uppercase placeholders with your actual public remote URL and
@@ -31,10 +34,10 @@ working tree should remain clean.
 ## Suggested private layout
 
 ```text
-homelab-deployment/
+the-coven/
 ├── .gitmodules
 ├── .gitignore
-├── platform/             # public submodule
+├── platform/             # public Hearthworks submodule
 ├── inventory/            # real Ansible inventory
 ├── hosts/                # hardware-specific manifests
 ├── workloads/            # actual VM/service inputs
