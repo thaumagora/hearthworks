@@ -1,6 +1,10 @@
 # Recovery integration tests
 
-Status: planned.
+Status: disposable VM integration test runbook documented for offline
+capture and verification; restoration tests remain planned until
+`restore` is implemented.
+
+- [Disposable SystemRescue VM imaging integration test runbook](../../baremetal/imaging/INTEGRATION_TEST_RUNBOOK.md)
 
 Use disposable virtual disks and guests to exercise first installation,
 OS-only rebuild, bootability, partition preservation, ZFS data integrity,

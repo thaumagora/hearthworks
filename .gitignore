@@ -41,6 +41,10 @@ id_ed25519
 node_modules/
 dist/
 coverage/
+/baremetal/imaging/hearthworks-image
+/hearthworks-image
+*.test
+*.out
 __pycache__/
 .venv/
 .idea/

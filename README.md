@@ -23,8 +23,8 @@ documented and tested.
   and configuration outside this public repository.
 - [Initial Debian installation](baremetal/install/RUNBOOK.md): first physical
   host.
-- [Recovery imaging](baremetal/imaging/RUNBOOK.md): offline Stage 0/Stage 1
-  capture and verification (`restore.sh` planned).
+- [Recovery imaging](baremetal/imaging/RUNBOOK.md): `hearthworks-image` Go
+  CLI for offline Stage 0/Stage 1 capture and verification (`restore` planned).
 
 ## Repository map
 

@@ -23,6 +23,43 @@ jobs:
       - name: Check Bash scripts and tests
         run: ./scripts/ci/check-shell.sh
 
+  go-imaging:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@4dc6199c7b1a012772edbd06daecab0f50c9053c # v6.1.0
+        with:
+          go-version-file: baremetal/imaging/go.mod
+          cache: false
+      - name: Check Go formatting
+        working-directory: baremetal/imaging
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [[ -n "$unformatted" ]]; then
+            printf 'Unformatted Go files:\n%s\n' "$unformatted" >&2
+            exit 1
+          fi
+      - name: Run go vet and unit tests
+        working-directory: baremetal/imaging
+        run: |
+          go vet ./...
+          go test -v -race -count=1 ./...
+      - name: Build Linux AMD64 binary and verify provenance and checksums
+        run: |
+          out_dir="${RUNNER_TEMP}/hearthworks-image-dist"
+          ./baremetal/imaging/build.sh --release --output-dir "$out_dir"
+          (cd "$out_dir" && sha256sum -c SHA256SUMS)
+          expected_rev="$(git rev-parse HEAD)"
+          version_out="$("${out_dir}/hearthworks-image" version)"
+          printf '%s\n' "$version_out"
+          printf '%s\n' "$version_out" | grep -qx "revision: ${expected_rev}"
+          printf '%s\n' "$version_out" | grep -qx "dirty: false"
+          printf '%s\n' "$version_out" | grep -qx "trusted_build: true"
+          printf '%s\n' "$version_out" | grep -qx "platform: linux/amd64"
+
   documentation:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

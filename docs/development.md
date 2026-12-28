@@ -28,6 +28,9 @@ privileged infrastructure access, or self-hosted runners.
 
 - Bash syntax, ShellCheck and shfmt for tracked shell scripts.
 - Bats for tests when they are present.
+- Go formatting (`gofmt`), `go vet`, `go test -race`, Linux AMD64 static
+  build, embedded VCS provenance validation, and binary `SHA256SUMS`
+  verification for `baremetal/imaging/`.
 - Markdownlint for project documentation.
 - Gitleaks for committed Git history (redacted findings).
 
@@ -40,6 +43,13 @@ Git, ShellCheck, shfmt, and Bats installed:
 
 After adding a new script or test, stage it before checking so the tracked
 file discovery includes it.
+
+For equivalent local Go imaging checks:
+
+```bash
+(cd baremetal/imaging && test -z "$(gofmt -l .)" && go vet ./... && go test -race -count=1 ./...)
+./baremetal/imaging/build.sh --dev --output-dir /tmp/hearthworks-image-dist
+```
 
 For equivalent local documentation and secret checks with Docker:
 
